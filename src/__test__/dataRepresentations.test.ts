@@ -18,9 +18,9 @@ import {
   encodeUTF8String,
   encodeVariableByteInteger,
   variableByteIntegerLength,
-} from '../dataRepresentations';
-import { DisconnectException, DisconnectReasonCode } from '../exception';
-import type { BufferData } from '../interface';
+} from '../dataRepresentations.js';
+import { DisconnectException, DisconnectReasonCode } from '../exception.js';
+import type { BufferData } from '../interface.js';
 
 describe('dataRepresentations', () => {
   // ─── 1.5.1 Bits / One Byte Integer ──────────────────────────────────────────

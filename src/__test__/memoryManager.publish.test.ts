@@ -1,8 +1,8 @@
-import { IMqttOptions, PacketType, ProtocolVersion, QoSType, type IPublishData } from '../interface';
-import { type TSocket, type TSubscribeData } from '../manager/manager';
-import { MemoryManager } from '../manager/memoryManager';
-import { MqttClient } from '../mqttClient';
-import { decodePacket } from '../packet';
+import { IMqttOptions, PacketType, ProtocolVersion, QoSType, type IPublishData } from '../interface.js';
+import { type TSocket, type TSubscribeData } from '../manager/manager.js';
+import { MemoryManager } from '../manager/memoryManager.js';
+import { MqttClient } from '../mqttClient.js';
+import { decodePacket } from '../packet.js';
 
 const mqttDefaultOptions: Required<IMqttOptions> = {
   protocolName: 'MQTT',

@@ -14,9 +14,9 @@ import {
   parseSubscribeProperties,
   parseUnsubscribeAckProperties,
   parseUnsubscribeProperties,
-} from '../property';
-import { PropertyIdentifier } from '../interface';
-import { DisconnectException, DisconnectReasonCode } from '../exception';
+} from '../property.js';
+import { PropertyIdentifier } from '../interface.js';
+import { DisconnectException, DisconnectReasonCode } from '../exception.js';
 import {
   encodeBinaryData,
   encodeFourByteInteger,
@@ -24,7 +24,7 @@ import {
   encodeTwoByteInteger,
   encodeUTF8String,
   encodeVariableByteInteger,
-} from '../dataRepresentations';
+} from '../dataRepresentations.js';
 
 /** Concatenate property byte sequences into one Buffer. */
 function propBuffer(...chunks: Array<number | number[]>): Buffer {

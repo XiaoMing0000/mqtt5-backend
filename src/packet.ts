@@ -7,7 +7,7 @@ import {
   encodeTwoByteInteger,
   encodeUTF8String,
   encodeVariableByteInteger,
-} from './dataRepresentations';
+} from './dataRepresentations.js';
 import {
   PubAckReasonCode,
   PubAckException,
@@ -16,7 +16,7 @@ import {
   PubCompReasonCode,
   DisconnectException,
   DisconnectReasonCode,
-} from './exception';
+} from './exception.js';
 import {
   IAuthData,
   IConnAckData,
@@ -35,7 +35,7 @@ import {
   PacketTypeData,
   ProtocolVersion,
   QoSType,
-} from './interface';
+} from './interface.js';
 import {
   EncoderProperties,
   parseAuthProperties,
@@ -48,7 +48,7 @@ import {
   parsePubRecProperties,
   parsePubRelProperties,
   parseSubscribeProperties,
-} from './property';
+} from './property.js';
 
 // TODO: Packet parsing — only server-relevant packet types are implemented.
 

@@ -14,9 +14,9 @@ import {
   QoSType,
   TIdentifier,
   TTopic,
-} from '../interface';
-import { MqttClient } from '../mqttClient';
-import { isWildcardTopic, matchTopic } from '../topicFilters';
+} from '../interface.js';
+import { MqttClient } from '../mqttClient.js';
+import { isWildcardTopic, matchTopic } from '../topicFilters.js';
 
 /**
  * Typed args + return for MQTT lifecycle events on a {@link TSocket}.

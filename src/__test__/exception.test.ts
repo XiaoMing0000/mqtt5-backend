@@ -15,7 +15,7 @@ import {
   PubRelReasonCode,
   PubCompReasonCode,
   AuthenticateReasonCode,
-} from '../exception';
+} from '../exception.js';
 
 describe('exception', () => {
   describe('ConnectAckException', () => {

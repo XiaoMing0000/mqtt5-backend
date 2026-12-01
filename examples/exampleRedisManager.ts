@@ -1,4 +1,4 @@
-import { MqttServer, MqttServerTLS, MqttServerWebSocket, MqttServerWebSocketSecure, RedisManager } from '../src';
+import { MqttServer, MqttServerTLS, MqttServerWebSocket, MqttServerWebSocketSecure, RedisManager } from '../src/index.js';
 import tls from 'tls';
 import fs from 'fs';
 import path from 'path';

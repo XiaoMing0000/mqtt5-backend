@@ -1,4 +1,4 @@
-import { generateClientIdentifier } from '../utils';
+import { generateClientIdentifier } from '../utils/index.js';
 
 describe('utils', () => {
   describe('generateClientIdentifier', () => {

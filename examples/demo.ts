@@ -9,11 +9,11 @@ import {
   MqttClient,
   MqttServer,
   MqttServerWebSocket,
-} from '../src';
-import { RedisManager } from '../src/manager/redisManager';
+  RedisManager,
+} from '../src/index.js';
 // import http from 'http';
 // import https from 'https';
-import { CONFIG } from './config';
+import { CONFIG } from './config.js';
 // import { MemoryManager } from '../src/manager/memoryManager';
 // import { RedisManager } from '../src/manager/redisManager';
 // import { Redis2Manager } from '../src/manager/redis2Manager';

@@ -1,4 +1,4 @@
-import { verifyTopic, topicToRegEx, isWildcardTopic, matchTopic } from '../topicFilters';
+import { verifyTopic, topicToRegEx, isWildcardTopic, matchTopic } from '../topicFilters.js';
 
 describe('topicFilters', () => {
   describe('verifyTopic', () => {

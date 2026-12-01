@@ -1,6 +1,6 @@
 import { context, SpanKind, SpanStatusCode, trace, type Tracer } from '@opentelemetry/api';
 import { InstrumentationBase } from '@opentelemetry/instrumentation';
-import { MqttClient } from '../mqttClient';
+import { MqttClient } from '../mqttClient.js';
 
 const ATTR_MESSAGING_SYSTEM = 'messaging.system';
 const ATTR_MESSAGING_OPERATION = 'messaging.operation';

@@ -1,7 +1,7 @@
 import { context, SpanKind, SpanStatusCode, trace, type Tracer } from '@opentelemetry/api';
 import { InstrumentationBase } from '@opentelemetry/instrumentation';
-import type { TIdentifier, TTopic } from '../interface';
-import { RedisManager } from '../manager/redisManager';
+import type { TIdentifier, TTopic } from '../interface.js';
+import { RedisManager } from '../manager/redisManager.js';
 
 const ATTR_MESSAGING_SYSTEM = 'messaging.system';
 const ATTR_MESSAGING_OPERATION = 'messaging.operation';

@@ -7,7 +7,7 @@ import {
   PubRecReasonCode,
   PubRelReasonCode,
   SubscribeAckReasonCode,
-} from './exception';
+} from './exception.js';
 
 /** MQTT topic filter or name (string). */
 export type TTopic = string;

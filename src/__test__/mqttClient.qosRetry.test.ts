@@ -1,7 +1,7 @@
 import { vi } from 'vitest';
-import { IConnectData, IPublishData, PacketType, ProtocolVersion, QoSType, type IMqttOptions } from '../interface';
-import { Manager, TSocket, TMqttClientEmitAsync } from '../manager/manager';
-import { MqttClient } from '../mqttClient';
+import { IConnectData, IPublishData, PacketType, ProtocolVersion, QoSType, type IMqttOptions } from '../interface.js';
+import { Manager, TSocket, TMqttClientEmitAsync } from '../manager/manager.js';
+import { MqttClient } from '../mqttClient.js';
 
 /** Delay between resends, matching `QosRetry`. */
 const RETRY_INTERVAL_MS = 5000;

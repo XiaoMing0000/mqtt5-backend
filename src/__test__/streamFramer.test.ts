@@ -1,6 +1,6 @@
-import { StreamFramer, encodePacket, probeFrameLength } from '../packet';
-import { IPublishData, PacketType, ProtocolVersion, QoSType } from '../interface';
-import { encodeUTF8String, encodeVariableByteInteger } from '../dataRepresentations';
+import { StreamFramer, encodePacket, probeFrameLength } from '../packet.js';
+import { IPublishData, PacketType, ProtocolVersion, QoSType } from '../interface.js';
+import { encodeUTF8String, encodeVariableByteInteger } from '../dataRepresentations.js';
 
 function makePingReqPacket(): Buffer {
   return Buffer.from([PacketType.PINGREQ << 4, 0x00]);

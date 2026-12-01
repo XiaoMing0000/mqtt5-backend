@@ -2,8 +2,8 @@
  * Comprehensive MQTT v5.0 specification compliance tests for parse.ts
  * Based on https://docs.oasis-open.org/mqtt/mqtt/v5.0/mqtt-v5.0.html
  */
-import { encodeVariableByteInteger, encodeUTF8String, encodeBinaryData } from '../dataRepresentations';
-import { PacketType, ProtocolVersion, QoSType, PropertyIdentifier } from '../interface';
+import { encodeVariableByteInteger, encodeUTF8String, encodeBinaryData } from '../dataRepresentations.js';
+import { PacketType, ProtocolVersion, QoSType, PropertyIdentifier } from '../interface.js';
 import type {
   IConnectData,
   IPublishData,
@@ -17,9 +17,9 @@ import type {
   IConnAckData,
   ISubAckData,
   IPubCompData,
-} from '../interface';
-import { DisconnectException, DisconnectReasonCode, PubAckException } from '../exception';
-import { decodePacket, encodePacket } from '../packet';
+} from '../interface.js';
+import { DisconnectException, DisconnectReasonCode, PubAckException } from '../exception.js';
+import { decodePacket, encodePacket } from '../packet.js';
 
 // ─── helpers ────────────────────────────────────────────────────────────
 

@@ -1,9 +1,9 @@
-import { DisconnectReasonCode } from '../exception';
-import { IDisconnectData, IPublishData, PacketType, ProtocolVersion, TIdentifier, TTopic } from '../interface';
-import { MqttClient } from '../mqttClient';
-import { Manager, MemorySessionManager, TopicManager, TSubscribeData } from './manager';
-import { decodePacket, encodePacket } from '../packet';
-import { isWildcardTopic, matchTopic } from '../topicFilters';
+import { DisconnectReasonCode } from '../exception.js';
+import { IDisconnectData, IPublishData, PacketType, ProtocolVersion, TIdentifier, TTopic } from '../interface.js';
+import { MqttClient } from '../mqttClient.js';
+import { Manager, MemorySessionManager, TopicManager, TSubscribeData } from './manager.js';
+import { decodePacket, encodePacket } from '../packet.js';
+import { isWildcardTopic, matchTopic } from '../topicFilters.js';
 
 type TRetainData = { buffer: Buffer; expireAt: number };
 class RetainStore {

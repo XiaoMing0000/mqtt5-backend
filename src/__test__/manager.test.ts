@@ -1,8 +1,8 @@
 import { vi } from 'vitest';
-import { IMqttOptions, IPublishData, PacketType, ProtocolVersion, QoSType } from '../interface';
-import { MqttClient } from '../mqttClient';
-import { ClientIdentifierManager, ClientPacketIdentifierManager, Manager, TSocket } from '../manager/manager';
-import { MemoryManager } from '../manager/memoryManager';
+import { IMqttOptions, IPublishData, PacketType, ProtocolVersion, QoSType } from '../interface.js';
+import { MqttClient } from '../mqttClient.js';
+import { ClientIdentifierManager, ClientPacketIdentifierManager, Manager, TSocket } from '../manager/manager.js';
+import { MemoryManager } from '../manager/memoryManager.js';
 
 /** Minimal concrete Manager for exercising shared base-class behavior. */
 class TestManager extends Manager {

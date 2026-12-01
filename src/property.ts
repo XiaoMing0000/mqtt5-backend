@@ -13,8 +13,8 @@ import {
   encodeUTF8String,
   encodeVariableByteInteger,
   variableByteIntegerLength,
-} from './dataRepresentations';
-import { DisconnectException, DisconnectReasonCode } from './exception';
+} from './dataRepresentations.js';
+import { DisconnectException, DisconnectReasonCode } from './exception.js';
 import {
   BufferData,
   IAuthProperties,
@@ -35,7 +35,7 @@ import {
   PropertyIdentifier,
   IConnectWillProperties,
   TPropertyIdentifier,
-} from './interface';
+} from './interface.js';
 
 /**
  * Parses MQTT 5.0 properties from a buffer of consecutive identifier/value pairs (the property list only).

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
-import { ProtocolVersion, QoSType } from '../interface';
-import { MemorySessionManager, TopicHashRegexManager, TopicManager, TopicTrieManager, type TSubscribeData } from '../manager/manager';
+import { ProtocolVersion, QoSType } from '../interface.js';
+import { MemorySessionManager, TopicHashRegexManager, TopicManager, TopicTrieManager, type TSubscribeData } from '../manager/manager.js';
 
 function sub(id: number): TSubscribeData {
   return {

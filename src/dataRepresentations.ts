@@ -10,8 +10,8 @@
  * - UTF-8 String Pair (1.5.7)
  */
 
-import { DisconnectException, DisconnectReasonCode } from './exception';
-import { BufferData } from './interface';
+import { DisconnectException, DisconnectReasonCode } from './exception.js';
+import { BufferData } from './interface.js';
 
 /****************************** decode *****************************/
 

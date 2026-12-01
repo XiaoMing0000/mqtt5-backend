@@ -8,8 +8,8 @@ import {
   MqttServerWebSocket,
   MqttServerWebSocketSecure,
   TSocket,
-} from '../src';
-import { MemoryManager } from '../src/manager/memoryManager';
+} from '../src/index.js';
+import { MemoryManager } from '../src/manager/memoryManager.js';
 import tls from 'tls';
 import fs from 'fs';
 import path from 'path';

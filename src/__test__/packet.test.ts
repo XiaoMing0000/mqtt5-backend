@@ -1,8 +1,8 @@
-import { decodePacket, encodePacket, probeFrameLength } from '../packet';
-import { PacketType, ProtocolVersion, QoSType, PropertyIdentifier } from '../interface';
-import { DisconnectException, DisconnectReasonCode } from '../exception';
-import type { IPublishData, IPubAckData, IDisconnectData, IUnsubscribeData, IConnAckData, ISubAckData, IAuthData } from '../interface';
-import { encodeUTF8String, encodeVariableByteInteger } from '../dataRepresentations';
+import { decodePacket, encodePacket, probeFrameLength } from '../packet.js';
+import { PacketType, ProtocolVersion, QoSType, PropertyIdentifier } from '../interface.js';
+import { DisconnectException, DisconnectReasonCode } from '../exception.js';
+import type { IPublishData, IPubAckData, IDisconnectData, IUnsubscribeData, IConnAckData, ISubAckData, IAuthData } from '../interface.js';
+import { encodeUTF8String, encodeVariableByteInteger } from '../dataRepresentations.js';
 
 describe('packet', () => {
   describe('probeFrameLength', () => {

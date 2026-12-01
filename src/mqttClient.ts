@@ -1,5 +1,5 @@
-import { mqttDefaultOptions } from '.';
-import { decodeVariableByteInteger, encodeTwoByteInteger, encodeVariableByteInteger } from './dataRepresentations';
+import { mqttDefaultOptions } from './index.js';
+import { decodeVariableByteInteger, encodeTwoByteInteger, encodeVariableByteInteger } from './dataRepresentations.js';
 import {
   AuthenticateException,
   AuthenticateReasonCode,
@@ -12,7 +12,7 @@ import {
   UnsubscribeAckReasonCode,
   ConnectAckException,
   PubRecException,
-} from './exception';
+} from './exception.js';
 import {
   IConnectData,
   PacketType,
@@ -31,12 +31,12 @@ import {
   IAuthData,
   IPubCompData,
   ProtocolVersion,
-} from './interface';
-import { TSocket, Manager, TMqttClientEmitAsync, ClientPacketIdentifierManager } from './manager/manager';
-import { encodePacket } from './packet';
-import { EncoderProperties } from './property';
-import { verifyTopic, isWildcardTopic } from './topicFilters';
-import { generateClientIdentifier, generateConnectionToken } from './utils';
+} from './interface.js';
+import { TSocket, Manager, TMqttClientEmitAsync, ClientPacketIdentifierManager } from './manager/manager.js';
+import { encodePacket } from './packet.js';
+import { EncoderProperties } from './property.js';
+import { verifyTopic, isWildcardTopic } from './topicFilters.js';
+import { generateClientIdentifier, generateConnectionToken } from './utils/index.js';
 type TQosRetryEntry = { packet: Buffer; attempts: number; timer?: NodeJS.Timeout };
 
 /**

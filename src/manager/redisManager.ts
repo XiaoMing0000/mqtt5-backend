@@ -1,11 +1,11 @@
-import { DisconnectReasonCode } from '../exception';
-import { IDisconnectData, IPublishData, PacketType, ProtocolVersion, TIdentifier, TTopic } from '../interface';
-import { MqttClient } from '../mqttClient';
-import { Manager, MemorySessionManager, TopicManager, TSubscribeData, TSubscription } from './manager';
-import { decodePacket, encodePacket } from '../packet';
-import { isWildcardTopic, matchTopic } from '../topicFilters';
+import { DisconnectReasonCode } from '../exception.js';
+import { IDisconnectData, IPublishData, PacketType, ProtocolVersion, TIdentifier, TTopic } from '../interface.js';
+import { MqttClient } from '../mqttClient.js';
+import { Manager, MemorySessionManager, TopicManager, TSubscribeData, TSubscription } from './manager.js';
+import { decodePacket, encodePacket } from '../packet.js';
+import { isWildcardTopic, matchTopic } from '../topicFilters.js';
 import Redis, { RedisOptions } from 'ioredis';
-import { decodeUtf8String, encodeUTF8String } from '../dataRepresentations';
+import { decodeUtf8String, encodeUTF8String } from '../dataRepresentations.js';
 
 const CLIENT_TAKEOVER_CHANNEL = 'mqtt-client-takeover';
 const CLIENT_OWNER_PREFIX = 'client-owner:';

@@ -3,7 +3,7 @@ import tls from 'tls';
 import http from 'http';
 import https from 'https';
 import { WebSocketServer } from 'ws';
-import WebSocketAdapter from './websocketAdapter';
+import WebSocketAdapter from './websocketAdapter.js';
 import {
   AuthenticateException,
   AuthenticateReasonCode,
@@ -21,7 +21,7 @@ import {
   PubRelReasonCode,
   SubscribeAckException,
   SubscribeAckReasonCode,
-} from './exception';
+} from './exception.js';
 import {
   IAuthData,
   IConnectData,
@@ -39,10 +39,10 @@ import {
   PacketTypeData,
   ProtocolVersion,
   QoSType,
-} from './interface';
-import { StreamFramer } from './packet';
-import { Manager, TMqttSocketEventMap, TMqttSocketListener, TSocket } from './manager/manager';
-import { MqttClient } from './mqttClient';
+} from './interface.js';
+import { StreamFramer } from './packet.js';
+import { Manager, TMqttSocketEventMap, TMqttSocketListener, TSocket } from './manager/manager.js';
+import { MqttClient } from './mqttClient.js';
 
 /**
  * Default MQTT server feature flags and limits merged with user-supplied {@link IMqttOptions}.
@@ -760,14 +760,14 @@ export class MqttServerWebSocketSecure extends MqttEvent {
   }
 }
 
-export * from './exception';
-export * from './interface';
-export * from './manager/manager';
-export * from './manager/memoryManager';
-export * from './manager/redisManager';
-export * from './packet';
-export * from './dataRepresentations';
-export * from './property';
-export * from './mqttClient';
-export * from './utils';
-export * from './topicFilters';
+export * from './exception.js';
+export * from './interface.js';
+export * from './manager/manager.js';
+export * from './manager/memoryManager.js';
+export * from './manager/redisManager.js';
+export * from './packet.js';
+export * from './dataRepresentations.js';
+export * from './property.js';
+export * from './mqttClient.js';
+export * from './utils/index.js';
+export * from './topicFilters.js';
