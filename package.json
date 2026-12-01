@@ -1,6 +1,6 @@
 {
   "name": "@elfdream/mqtt5-backend",
-  "version": "2.0.4",
+  "version": "2.0.5",
   "description": "A cloud service based on the mqtt v5 protocol of nodejs.",
   "type": "module",
   "main": "./dist/index.js",
@@ -16,7 +16,7 @@
     "dev": "nodemon --exec tsx examples/demo.ts",
     "dev:otel": "nodemon --exec \"tsx --import ./examples/instrumentation.ts\" examples/demo.ts",
     "inspect": "tsx --inspect examples/demo.ts",
-    "build": "pnpm run clean && tsc",
+    "build": "pnpm run clean && tsc -p tsconfig.build.json",
     "tsc:check": "tsc --noEmit",
     "fmt": "oxfmt",
     "fmt:check": "oxfmt --check",
