@@ -540,7 +540,7 @@ export abstract class Manager {
    *
    * @param clientIdentifier - Client id string, or the {@link MqttClient} to end.
    */
-  abstract disconnect(identifier: TIdentifier, disconnectData?: IDisconnectData, protocolVersion?: ProtocolVersion): void;
+  abstract disconnect(identifier: TIdentifier, disconnectData?: IDisconnectData, protocolVersion?: ProtocolVersion): Promise<void>;
 
   /**
    * @param clientIdentifier - MQTT client id.

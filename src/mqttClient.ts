@@ -413,7 +413,7 @@ export class MqttClient {
     // [MQTT-3.1.4-3] If the ClientID represents a Client already connected to the Server, the Server sends a DISCONNECT packet to the existing Client with Reason Code of 0x8E (Session taken over) as described in section 4.13 and MUST close the Network Connection of the existing Client [MQTT-3.1.4-3].
     const existingClient = this.clientManager.clientIdentifierManager.getClient(this.clientIdentifier);
     if (existingClient && existingClient !== this && existingClient.clientIdentifier === this.clientIdentifier) {
-      this.clientManager.disconnect(existingClient.clientIdentifier, {
+      await this.clientManager.disconnect(existingClient.clientIdentifier, {
         header: {
           packetType: PacketType.DISCONNECT,
           received: 0,

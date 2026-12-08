@@ -10,7 +10,7 @@ class TestManager extends Manager {
     return false;
   }
   async connect(): Promise<void> {}
-  disconnect(): void {}
+  async disconnect(): Promise<void> {}
   async hasSession(): Promise<boolean> {
     return false;
   }
