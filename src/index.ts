@@ -416,8 +416,8 @@ class MqttEvent {
     const framer = new StreamFramer();
     socket.on('data', async (buffer) => {
       try {
-        client.updateExpire();
         const allPacketData = framer.push(buffer, protocolVersion);
+        if (allPacketData.length > 0) client.updateExpire();
         for (const data of allPacketData) {
           try {
             await client.commonHandle(data);
@@ -505,22 +505,32 @@ class MqttEvent {
       console.error('Client error:', err.message);
     });
 
-    socket.on('close', (hadError: boolean) => {
-      // Clear socket state synchronously so the close path stays non-blocking.
-      if (!client.isDisconnect) {
-        this.clientManager.disconnect(client.clientIdentifier);
-      }
-      // Defer will message publish so it does not block the close handler.
-      if (!this.clientManager.clientIdentifierManager.has(client.clientIdentifier)) {
-        setImmediate(() => {
-          client.publishWillMessage(this.clientEmitAsync).catch((err) => {
-            console.error('Error publishing will message:', err.message);
-          });
-        });
-      }
+    socket.on('close', async (hadError: boolean) => {
+      client.clearKeepAlive();
+      const { clientIdentifier } = client;
+      const clients = this.clientManager.clientIdentifierManager;
 
       if (hadError) {
         console.error('Connection closed due to error!');
+      }
+
+      // Only remove this connection; a reconnect may already own the same identifier.
+      if (clients.getClient(clientIdentifier) === client && !client.isDisconnect) {
+        try {
+          await this.clientManager.disconnect(clientIdentifier);
+        } catch (err) {
+          console.error('Error disconnecting client:', err);
+        }
+      }
+
+      // Both managers can remove the client asynchronously. Check only after cleanup
+      // so an abnormal close can publish its Will, unless the client has reconnected.
+      if (!clients.has(clientIdentifier)) {
+        try {
+          await client.publishWillMessage(this.clientEmitAsync);
+        } catch (err) {
+          console.error('Error publishing will message:', err);
+        }
       }
     });
   }

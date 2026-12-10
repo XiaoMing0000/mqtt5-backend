@@ -45,6 +45,9 @@ type TQosRetryEntry = { packet: Buffer; attempts: number; timer?: NodeJS.Timeout
  */
 const MAX_WILL_DELAY_INTERVAL = 24 * 60 * 60;
 
+/** Allow MQTT 5 clients a short window to receive DISCONNECT before forcing the transport closed. */
+const KEEP_ALIVE_CLOSE_GRACE_MS = 1000;
+
 /**
  * Resends unacknowledged QoS 1/2 frames for a single connection.
  *
@@ -222,7 +225,7 @@ export class MqttClient {
   readonly publishQosRetry: QosRetry = new QosRetry();
   /** Resends the PUBREC of an inbound QoS 2 handshake until the client answers with PUBREL. */
   readonly receiveQos2Retry: QosRetry = new QosRetry();
-  /** Keep-alive deadline as Unix seconds; refreshed on client activity (see Manager.ping). */
+  /** Keep-alive deadline as Unix milliseconds, or 0 if Keep Alive is disabled. */
   expire: number = 0;
 
   /**
@@ -232,8 +235,7 @@ export class MqttClient {
   private errorDisconnect = true;
   /** Timer for a delayed will message; kept so it can be `.unref()`'d and cleared. */
   private willTimer?: NodeJS.Timeout;
-  /** Keep-alive timeout handler, stored so it can be detached on teardown (see {@link clearKeepAlive}). */
-  private keepAliveTimeoutHandler?: (...args: any[]) => void;
+  private keepAliveTimer?: NodeJS.Timeout;
   /**
    * @param socket - Underlying transport used to read and write MQTT frames.
    * @param clientManager - Broker-side registry for sessions, subscriptions, and identifiers.
@@ -247,12 +249,48 @@ export class MqttClient {
     this.packetIdentifierManager = new ClientPacketIdentifierManager(this.options.packetIdentifierTTL);
     this.connectionToken = generateConnectionToken();
   }
-  updateExpire(keepAlive?: number) {
-    if (keepAlive) {
-      this.expire = Date.now() + keepAlive * 1.5 * 1000;
-    } else if (this.connData.header.keepAlive) {
-      this.expire = Date.now() + this.connData.header.keepAlive * 1.5 * 1000;
-    }
+  /** Refreshes the deadline when a complete MQTT control packet is received. */
+  updateExpire() {
+    const { protocolVersion, keepAlive: clientKeepAlive } = this.connData.header;
+    // MQTT 5 Server Keep Alive overrides the value the client sent in CONNECT (§3.2.2.3.11).
+    const serverKeepAlive = protocolVersion === ProtocolVersion.V5 ? this.options.serverKeepAlive : 0;
+    const interval = serverKeepAlive || clientKeepAlive;
+    this.expire = interval > 0 ? Date.now() + interval * 1500 : 0;
+  }
+
+  private scheduleKeepAlive() {
+    this.keepAliveTimer = setTimeout(
+      () => {
+        this.keepAliveTimer = undefined;
+        if (this.socket.destroyed) return;
+        // Packet receipt updates the deadline without allocating a new timer for every packet.
+        if (Date.now() < this.expire) {
+          this.scheduleKeepAlive();
+          return;
+        }
+
+        if (this.connData.header.protocolVersion !== ProtocolVersion.V5 || this.socket.writableEnded) {
+          // MQTT 3.x cannot receive a server DISCONNECT. end() alone can leave TCP half-closed.
+          this.socket.destroy();
+          return;
+        }
+
+        this.keepAliveTimer = setTimeout(() => this.socket.destroy(), KEEP_ALIVE_CLOSE_GRACE_MS);
+        this.keepAliveTimer.unref();
+        const disconnect: IDisconnectData = {
+          header: {
+            packetType: PacketType.DISCONNECT,
+            received: 0,
+            remainingLength: 0,
+            reasonCode: DisconnectReasonCode.KeepAliveTimeout,
+          },
+          properties: {},
+        };
+        this.socket.end(encodePacket(disconnect, ProtocolVersion.V5));
+      },
+      Math.max(0, this.expire - Date.now()),
+    );
+    this.keepAliveTimer.unref();
   }
 
   /**
@@ -267,22 +305,11 @@ export class MqttClient {
     this.receiveQos2Retry.clearPendingClient(this);
   }
 
-  /**
-   * Cancels the keep-alive timeout and detaches its handler.
-   *
-   * @remarks
-   * The keep-alive timer created by {@link MqttClient.connectHandle} via
-   * `socket.setTimeout()` is an unref'd timer, but its callback still references the
-   * socket, which in turn references this client through its `timeout` listener. Leaving
-   * it armed after teardown keeps the socket and this client reachable until it fires —
-   * especially on WebSocket, where the adapter's base `net.Socket` is never destroyed.
-   */
+  /** Cancels the MQTT keep-alive deadline and any pending forced close. */
   public clearKeepAlive() {
-    this.socket.setTimeout(0);
-    if (this.keepAliveTimeoutHandler) {
-      this.socket.removeListener('timeout', this.keepAliveTimeoutHandler);
-      this.keepAliveTimeoutHandler = undefined;
-    }
+    clearTimeout(this.keepAliveTimer);
+    this.keepAliveTimer = undefined;
+    this.expire = 0;
   }
 
   /**
@@ -370,6 +397,7 @@ export class MqttClient {
    */
   public async connectHandle(connData: IConnectData, emitAsync?: TMqttClientEmitAsync) {
     this.connData = connData;
+    this.updateExpire();
     // [MQTT-3.1.3-6] A Server MAY allow a Client to supply a ClientID that has a length of zero bytes, however if it does so the Server MUST treat this as a special case and assign a unique ClientID to that Client.
     if (!connData.payload.clientIdentifier) {
       if (this.options.automaticallyAssignedClientIdentifier !== false) {
@@ -422,26 +450,15 @@ export class MqttClient {
         properties: {},
       });
     }
-    if (this.connData.header.keepAlive) {
-      this.keepAliveTimeoutHandler = async () => {
-        if (Date.now() > this.expire) {
-          await this.handleDisconnect({
-            header: {
-              packetType: PacketType.DISCONNECT,
-              received: 0,
-              remainingLength: 0,
-              reasonCode: DisconnectReasonCode.NormalDisconnection,
-            },
-            properties: {},
-          });
-        } else {
-          this.socket.setTimeout(this.connData.header.keepAlive * 1000);
-        }
-      };
-      this.socket.setTimeout(this.connData.header.keepAlive * 1000);
-      this.socket.on('timeout', this.keepAliveTimeoutHandler);
-    }
     await this.clientManager.connect(this.clientIdentifier, this);
+    if (this.socket.destroyed) {
+      // The transport may have closed while an asynchronous manager was registering it.
+      if (this.clientManager.clientIdentifierManager.getClient(this.clientIdentifier) === this) {
+        await this.clientManager.disconnect(this.clientIdentifier);
+      }
+      return;
+    }
+    if (this.expire && !this.keepAliveTimer) this.scheduleKeepAlive();
     await this.handleConnAck(this.connData);
     // TODO [MQTT-4.1.0] Session resume on Clean Start 0: re-send unacknowledged QoS 1/2 messages
     // and finish any outstanding PUBREL. The replay call was dropped with the session-recovery
@@ -480,10 +497,9 @@ export class MqttClient {
     this.socket.end(Buffer.from(disconnectPacket));
   }
   /**
-   * Responds to PINGREQ with PINGRESP and refreshes liveness in the manager.
+   * Responds to PINGREQ with PINGRESP.
    */
   public async pingReqHandle() {
-    this.updateExpire(this.connData.header.keepAlive);
     this.handlePingResp();
   }
 

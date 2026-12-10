@@ -56,7 +56,7 @@ class RetainStore {
  * - Session persistence with optional expiry after disconnect when `sessionExpiryInterval` is greater than 0
  * - Retain messages with TTL and periodic cleanup
  * - Shared subscriptions: round-robin selection per group using an internal cursor map
- * - Timers: retain cleanup (~1 min), keep-alive expiry (~1 s), session cleanup (~10 s)
+ * - Timers: retain cleanup (~1 min) and session cleanup (~1 s)
  */
 
 export class MemoryManager extends Manager {
