@@ -1,6 +1,6 @@
 {
   "name": "@elfdream/mqtt5-backend",
-  "version": "2.0.6",
+  "version": "2.0.7",
   "description": "A cloud service based on the mqtt v5 protocol of nodejs.",
   "type": "module",
   "main": "./dist/index.js",
