@@ -407,40 +407,18 @@ server.onAuth(async (data, client, clientManager) => {
 
 ### 订阅管理
 
+`onSubscribe` 和 `onUnsubscribe` 按报文中的顺序逐个触发。`data.payload` 是当前主题过滤器，`data.payloads` 只包含当前项。订阅时，`data.options` 对应该主题的订阅选项。
+
+返回 `false` 只拒绝当前项（MQTT 5 原因码 `UnspecifiedError`，即 `0x80`），不会跳过后续主题。也可以分别抛出 `SubscribeAckException` 或 `UnsubscribeAckException` 指定原因码。服务端对每个报文只回复一次 SUBACK 或 UNSUBACK。MQTT 3.x 的 SUBACK 用 `0x80` 表示失败，UNSUBACK 不携带逐项结果。
+
 ```typescript
-server.onSubscribe(async (data, client, clientManager) => {
-  const clientId = client.clientIdentifier;
-
-  // 检查订阅权限
-  for (const subscription of data.payloads ?? []) {
-    const topic = subscription.topicFilter;
-    const qos = subscription.options.qos;
-
-    // 验证主题权限
-    if (!hasSubscribePermission(clientId, topic)) {
-      throw new SubscribeAckException(SubscribeAckReasonCode.NOT_AUTHORIZED);
-    }
-
-    // 检查 QoS 级别
-    if (qos > MAX_QOS_LEVEL) {
-      throw new SubscribeAckException(SubscribeAckReasonCode.QOS_NOT_SUPPORTED);
-    }
-
-    console.log(`客户端 ${clientId} 订阅主题 ${topic}，QoS: ${qos}`);
-  }
-
-  return true;
+server.onSubscribe(async (data, client) => {
+  if (data.options.qos > MAX_QOS_LEVEL) return false;
+  return hasSubscribePermission(client.clientIdentifier, data.payload);
 });
 
-server.onUnsubscribe(async (data, client, clientManager) => {
-  const clientId = client.clientIdentifier;
-
-  // 记录取消订阅
-  for (const topicFilter of data.payloads ?? []) {
-    console.log(`客户端 ${clientId} 取消订阅主题 ${topicFilter}`);
-  }
-
-  return true;
+server.onUnsubscribe(async (data, client) => {
+  return hasUnsubscribePermission(client.clientIdentifier, data.payload);
 });
 ```
 
@@ -504,11 +482,9 @@ server.onPublish(async (data, client, clientManager) => {
 });
 
 // 订阅异常处理
-server.onSubscribe(async (data, client, clientManager) => {
-  for (const subscription of data.payloads ?? []) {
-    if (!isValidTopic(subscription.topicFilter)) {
-      throw new SubscribeAckException(SubscribeAckReasonCode.TOPIC_FILTER_INVALID);
-    }
+server.onSubscribe(async (data) => {
+  if (!isValidTopic(data.payload)) {
+    throw new SubscribeAckException(SubscribeAckReasonCode.TopicFilterInvalid);
   }
   return true;
 });

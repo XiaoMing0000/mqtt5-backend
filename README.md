@@ -407,40 +407,18 @@ server.onAuth(async (data, client, clientManager) => {
 
 ### Subscription Management
 
+`onSubscribe` and `onUnsubscribe` run once per topic filter in packet order. `data.payload` is the current filter, `data.payloads` contains only that entry, and `data.options` holds its subscription options for SUBSCRIBE.
+
+Returning `false` rejects only the current filter (`UnspecifiedError`, `0x80` in MQTT 5). To choose a reason code, throw `SubscribeAckException` or `UnsubscribeAckException` in the corresponding hook. The broker continues with the remaining filters and sends one SUBACK or UNSUBACK per packet. MQTT 3.x uses `0x80` for SUBACK failures and has no per-filter results in UNSUBACK.
+
 ```typescript
-server.onSubscribe(async (data, client, clientManager) => {
-  const clientId = client.clientIdentifier;
-
-  // Check subscription permissions
-  for (const subscription of data.payloads ?? []) {
-    const topic = subscription.topicFilter;
-    const qos = subscription.options.qos;
-
-    // Validate topic permissions
-    if (!hasSubscribePermission(clientId, topic)) {
-      throw new SubscribeAckException(SubscribeAckReasonCode.NOT_AUTHORIZED);
-    }
-
-    // Check QoS level
-    if (qos > MAX_QOS_LEVEL) {
-      throw new SubscribeAckException(SubscribeAckReasonCode.QOS_NOT_SUPPORTED);
-    }
-
-    console.log(`Client ${clientId} subscribed to topic ${topic}, QoS: ${qos}`);
-  }
-
-  return true;
+server.onSubscribe(async (data, client) => {
+  if (data.options.qos > MAX_QOS_LEVEL) return false;
+  return hasSubscribePermission(client.clientIdentifier, data.payload);
 });
 
-server.onUnsubscribe(async (data, client, clientManager) => {
-  const clientId = client.clientIdentifier;
-
-  // Log unsubscription
-  for (const topicFilter of data.payloads ?? []) {
-    console.log(`Client ${clientId} unsubscribed from topic ${topicFilter}`);
-  }
-
-  return true;
+server.onUnsubscribe(async (data, client) => {
+  return hasUnsubscribePermission(client.clientIdentifier, data.payload);
 });
 ```
 
@@ -504,11 +482,9 @@ server.onPublish(async (data, client, clientManager) => {
 });
 
 // Subscribe exception handling
-server.onSubscribe(async (data, client, clientManager) => {
-  for (const subscription of data.payloads ?? []) {
-    if (!isValidTopic(subscription.topicFilter)) {
-      throw new SubscribeAckException(SubscribeAckReasonCode.TOPIC_FILTER_INVALID);
-    }
+server.onSubscribe(async (data) => {
+  if (!isValidTopic(data.payload)) {
+    throw new SubscribeAckException(SubscribeAckReasonCode.TopicFilterInvalid);
   }
   return true;
 });

@@ -8,7 +8,9 @@ import {
   ConnectAckReasonCode,
   PubAckException,
   PubCompReasonCode,
+  SubscribeAckException,
   SubscribeAckReasonCode,
+  UnsubscribeAckException,
   UnsubscribeAckReasonCode,
   ConnectAckException,
   PubRecException,
@@ -585,13 +587,6 @@ export class MqttClient {
         );
       }
 
-      if (pubData.properties.topicAlias && pubData.properties.topicAlias > (this.options.topicAliasMaximum ?? 0xffff)) {
-        throw new DisconnectException(
-          DisconnectReasonCode.TopicAliasInvalid,
-          'A Client MUST accept all Topic Alias values greater than 0 and less than or equal to the Topic Alias Maximum value that it sent in the CONNECT packet.',
-        );
-      }
-
       if (pubData.header.qosLevel > (this.options.maximumQoS ?? QoSType.QoS0)) {
         throw new DisconnectException(
           DisconnectReasonCode.QoSNotSupported,
@@ -610,7 +605,7 @@ export class MqttClient {
       }
 
       if (pubData.properties.topicAlias) {
-        if (this.options.topicAliasMaximum && pubData.properties.topicAlias > (this.options.topicAliasMaximum ?? 0xffff)) {
+        if (pubData.properties.topicAlias > this.options.topicAliasMaximum) {
           throw new DisconnectException(
             DisconnectReasonCode.TopicAliasInvalid,
             'The Client or Server has received a PUBLISH packet containing a Topic Alias which is greater than the Maximum Topic Alias it sent in the CONNECT or CONNACK packet.',
@@ -619,6 +614,12 @@ export class MqttClient {
         if (pubData.header.topicName) {
           this.topicAliasNameMap[pubData.properties.topicAlias] = pubData.header.topicName;
         } else {
+          if (!this.topicAliasNameMap[pubData.properties.topicAlias]) {
+            throw new DisconnectException(
+              DisconnectReasonCode.ProtocolError,
+              'The Client or Server has received a PUBLISH packet containing a Topic Alias which is not mapped to a topic name.',
+            );
+          }
           pubData.header.topicName = this.topicAliasNameMap[pubData.properties.topicAlias];
         }
       }
@@ -828,9 +829,10 @@ export class MqttClient {
    * Applies SUBSCRIBE: validates options, may deliver retained messages, registers subscriptions, sends SUBACK.
    *
    * @param subData - Parsed SUBSCRIBE from the client.
+   * @param emitAsync - Invoked before retained delivery and registration for each topic filter.
    * @throws {@link DisconnectException} When subscription identifiers are disabled but present, or on other policy errors from callees.
    */
-  public async subscribeHandle(subData: ISubscribeData) {
+  public async subscribeHandle(subData: ISubscribeData, emitAsync?: TMqttClientEmitAsync) {
     if (this.options.subscriptionIdentifierAvailable === false) {
       throw new DisconnectException(DisconnectReasonCode.SubscriptionIdentifiersNotSupported, 'Subscription Identifiers not supported.');
     }
@@ -844,6 +846,19 @@ export class MqttClient {
         ];
     const reasonCodes: SubscribeAckReasonCode[] = [];
     for (const entry of payloads) {
+      if (emitAsync) {
+        const data = { ...subData, payload: entry.topicFilter, options: entry.options, payloads: [entry] };
+        try {
+          if (!(await emitAsync(this.socket, 'subscribe', data, this, this.clientManager))) {
+            reasonCodes.push(SubscribeAckReasonCode.UnspecifiedError);
+            continue;
+          }
+        } catch (error) {
+          if (!(error instanceof SubscribeAckException)) throw error;
+          reasonCodes.push(error.code as SubscribeAckReasonCode);
+          continue;
+        }
+      }
       let topicFilter = entry.topicFilter;
       const options = entry.options;
       let sharedGroup: string | undefined;
@@ -899,7 +914,7 @@ export class MqttClient {
       reasonCode: reasonCodes[0] ?? SubscribeAckReasonCode.UnspecifiedError,
       reasonCodes,
     };
-    this.handleSubAck(subAckData);
+    await this.handleSubAck(subAckData);
   }
   /**
    * Sends SUBACK to the connected client.
@@ -914,20 +929,34 @@ export class MqttClient {
    * Handles UNSUBSCRIBE: removes subscriptions and sends UNSUBACK with per-topic reason codes.
    *
    * @param unsubscribeData - Parsed UNSUBSCRIBE from the client.
+   * @param emitAsync - Invoked before removing each topic filter.
    */
-  public async unsubscribeHandle(unsubscribeData: IUnsubscribeData) {
+  public async unsubscribeHandle(unsubscribeData: IUnsubscribeData, emitAsync?: TMqttClientEmitAsync) {
     const payloads = unsubscribeData.payloads?.length ? unsubscribeData.payloads : [unsubscribeData.payload];
-    const reasonCodes: number[] = [];
+    const reasonCodes: UnsubscribeAckReasonCode[] = [];
     for (const topicFilter of payloads) {
+      if (emitAsync) {
+        const data = { ...unsubscribeData, payload: topicFilter, payloads: [topicFilter] };
+        try {
+          if (!(await emitAsync(this.socket, 'unsubscribe', data, this, this.clientManager))) {
+            reasonCodes.push(UnsubscribeAckReasonCode.UnspecifiedError);
+            continue;
+          }
+        } catch (error) {
+          if (!(error instanceof UnsubscribeAckException)) throw error;
+          reasonCodes.push(error.code as UnsubscribeAckReasonCode);
+          continue;
+        }
+      }
       const topic = verifyTopic(topicFilter);
       if (!topic) {
-        reasonCodes.push(SubscribeAckReasonCode.TopicFilterInvalid);
+        reasonCodes.push(UnsubscribeAckReasonCode.TopicFilterInvalid);
         continue;
       }
       await this.clientManager.unsubscribe(this.clientIdentifier, topicFilter);
       reasonCodes.push(UnsubscribeAckReasonCode.Success);
     }
-    this.handleUnsubscribeAck(unsubscribeData, this.connData.header.protocolVersion, reasonCodes);
+    await this.handleUnsubscribeAck(unsubscribeData, this.connData.header.protocolVersion, reasonCodes);
   }
   /**
    * Encodes and sends UNSUBACK for a given unsubscribe request.
@@ -941,15 +970,13 @@ export class MqttClient {
     protocolVersion: ProtocolVersion,
     reasonCodes: number[] = [UnsubscribeAckReasonCode.Success],
   ) {
-    let remainingLength = reasonCodes.length;
-    const properties = new EncoderProperties();
-    remainingLength += (this.connData.header.protocolVersion === ProtocolVersion.V5 ? properties.length : 0) + 2;
+    // MQTT 3.x UNSUBACK contains only the packet identifier.
+    const result = protocolVersion === ProtocolVersion.V5 ? [...new EncoderProperties().buffer, ...reasonCodes] : [];
     const unsubscribePacket = Buffer.from([
       PacketType.UNSUBACK << 4,
-      ...encodeVariableByteInteger(remainingLength),
+      ...encodeVariableByteInteger(2 + result.length),
       ...encodeTwoByteInteger(unsubscribeData.header.packetIdentifier),
-      ...(protocolVersion === ProtocolVersion.V5 ? properties.buffer : []),
-      ...reasonCodes,
+      ...result,
     ]);
     this.socket.write(unsubscribePacket);
   }

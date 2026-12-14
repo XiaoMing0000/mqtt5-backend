@@ -379,7 +379,7 @@ class MqttEvent {
   }
 
   /**
-   * @param listener - Invoked for SUBSCRIBE; return `false` to skip default SUBACK.
+   * @param listener - Invoked once per SUBSCRIBE filter; return `false` to deny only that filter.
    * @returns This instance for chaining.
    */
   onSubscribe(listener: TMqttSocketListener<'subscribe'>): this {
@@ -387,7 +387,7 @@ class MqttEvent {
   }
 
   /**
-   * @param listener - Invoked for UNSUBSCRIBE.
+   * @param listener - Invoked once per UNSUBSCRIBE filter; return `false` to keep that subscription.
    * @returns This instance for chaining.
    */
   onUnsubscribe(listener: TMqttSocketListener<'unsubscribe'>): this {
@@ -447,12 +447,10 @@ class MqttEvent {
                   (await client.pubCompHandle(data as IPubCompData));
                 break;
               case PacketType.SUBSCRIBE:
-                (await this.clientEmitAsync(socket, 'subscribe', data as ISubscribeData, client, this.clientManager)) &&
-                  (await client.subscribeHandle(data as ISubscribeData));
+                await client.subscribeHandle(data as ISubscribeData, this.clientEmitAsync);
                 break;
               case PacketType.UNSUBSCRIBE:
-                (await this.clientEmitAsync(socket, 'unsubscribe', data as IUnsubscribeData, client, this.clientManager)) &&
-                  (await client.unsubscribeHandle(data as IUnsubscribeData));
+                await client.unsubscribeHandle(data as IUnsubscribeData, this.clientEmitAsync);
                 break;
               case PacketType.PINGREQ:
                 (await this.clientEmitAsync(socket, 'ping', socket, this.clientManager)) && (await client.pingReqHandle());

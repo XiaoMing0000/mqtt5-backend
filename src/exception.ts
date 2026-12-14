@@ -262,6 +262,17 @@ export class SubscribeAckException extends MqttBasicException {
   }
 }
 
+/** Rejects one topic filter in an UNSUBSCRIBE with the given UNSUBACK reason code. */
+export class UnsubscribeAckException extends MqttBasicException {
+  /**
+   * @param msg - Human-readable description of the failure.
+   * @param code - UNSUBACK reason code. Defaults to {@link UnsubscribeAckReasonCode.UnspecifiedError}.
+   */
+  constructor(code: UnsubscribeAckReasonCode = UnsubscribeAckReasonCode.UnspecifiedError, msg?: string) {
+    super(code, msg);
+  }
+}
+
 /**
  * Thrown for QoS 1 publish handling when the outcome is expressed as a PUBACK reason code.
  */

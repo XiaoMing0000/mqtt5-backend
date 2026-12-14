@@ -758,7 +758,8 @@ function encodeSubAckPacket(subAckData: ISubAckData, protocolVersion: ProtocolVe
     ...encodeVariableByteInteger(2 + (protocolVersion === ProtocolVersion.V5 ? properties.length : 0) + reasonCodes.length),
     ...encodeTwoByteInteger(subAckData.header.packetIdentifier),
     ...(protocolVersion === ProtocolVersion.V5 ? properties.buffer : []),
-    ...reasonCodes,
+    // MQTT 3.x has a single failure code for rejected filters.
+    ...(protocolVersion === ProtocolVersion.V5 ? reasonCodes : reasonCodes.map((code) => (code >= 0x80 ? 0x80 : code))),
   ]);
 }
 
