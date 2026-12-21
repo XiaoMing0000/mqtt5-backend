@@ -5,6 +5,11 @@
 
 A Node.js-based MQTT protocol cloud service backend implementation with support for MQTT v3.1, v3.1.1, and v5.0 protocols, supporting multiple transport protocols and storage backends.
 
+## 🌍 Language Support
+
+- [English](README.md) (Current)
+- [中文](README.zh.md)
+
 ## ✨ Features
 
 - 🚀 **Complete MQTT Protocol Support** - Supports MQTT v3.1, v3.1.1, and v5.0 protocols
@@ -695,6 +700,7 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 - [Project Homepage](https://gitlab.soraharu.com/xiaoming0000/mqtt5-backend)
 - [GitHub Repository](https://github.com/XiaoMing0000/mqtt5-backend.git)
 - [Performance Test Report](benchmarks.md)
+- [mqtt-venation Documentation](https://gitlab.soraharu.com/xiaoming0000/mqtt-venation)
 
 ## 📞 Support
 
@@ -706,8 +712,3 @@ For questions or suggestions, please contact us through:
 ---
 
 ⭐ If this project helps you, please give it a star!
-
-## 🌍 Language Support
-
-- [English](README.md) (Current)
-- [中文](README.zh.md)

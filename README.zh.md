@@ -5,6 +5,11 @@
 
 一个基于 Node.js 的 MQTT 协议云服务后端实现，支持 MQTT v3.1、v3.1.1 和 v5.0 协议，支持多种传输协议和存储后端。
 
+## 🌍 语言支持
+
+- [English](README.md)
+- [中文](README.zh.md) (当前)
+
 ## ✨ 特性
 
 - 🚀 **完整的 MQTT 协议支持** - 支持 MQTT v3.1、v3.1.1 和 v5.0 协议
@@ -695,6 +700,7 @@ server.on('error', (err) => {
 - [项目主页](https://gitlab.soraharu.com/xiaoming0000/mqtt5-backend)
 - [GitHub 仓库](https://github.com/XiaoMing0000/mqtt5-backend.git)
 - [性能测试报告](benchmarks.md)
+- [mqtt-venation 文档](https://gitlab.soraharu.com/xiaoming0000/mqtt-venation)
 
 ## 📞 支持
 
@@ -706,8 +712,3 @@ server.on('error', (err) => {
 ---
 
 ⭐ 如果这个项目对你有帮助，请给它一个星标！
-
-## 🌍 语言支持
-
-- [English](README.md)
-- [中文](README.zh.md) (当前)
