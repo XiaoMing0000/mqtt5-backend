@@ -199,6 +199,18 @@ export class MqttClient {
   readonly connectionToken: string;
 
   isDisconnect = false;
+  /**
+   * Whether a CONNECT has been accepted with a successful CONNACK on this connection.
+   * Armed at the start of {@link MqttClient.connectHandle} so packets pipelined behind a
+   * CONNECT queue behind the admission gate instead of racing it; a rejecting CONNACK
+   * disarms it again.
+   */
+  private connectAccepted = false;
+  /** Set once a CONNECT passed admission; a second CONNECT is a Protocol Error [MQTT-3.1.0-2]. */
+  private connectClaimed = false;
+  /** Resolves when an in-flight CONNECT finished admitting (accepted or rejected). */
+  private connectSettled?: Promise<void>;
+  private resolveConnectSettled?: () => void;
   /** Whether enhanced authentication (AUTH exchange) is required for this connection. */
   isAuth = false;
   /** Authentication Method from CONNECT/AUTH properties when enhanced auth is in use. */
@@ -316,13 +328,32 @@ export class MqttClient {
   }
 
   /**
-   * Enforces that non-AUTH packets are rejected while an authentication exchange is in progress.
+   * Enforces connection-level packet admission before any handler runs.
    *
    * @param data - Decoded packet header and payload envelope.
-   * @throws {@link DisconnectException} When AUTH is required but another packet type arrives.
+   * @throws {@link DisconnectException} On a second CONNECT, when no CONNECT was accepted yet, or when AUTH is required but another packet type arrives.
    */
   public async commonHandle(data: PacketTypeData) {
-    if (!this.authDone && data.header.packetType !== PacketType.AUTH) {
+    const packetType = data.header.packetType;
+    if (packetType === PacketType.CONNECT) {
+      // [MQTT-3.1.0-2] A second CONNECT on the same Network Connection is a Protocol Error.
+      // The dispatcher armed this CONNECT's own gate just before calling us, so an earlier
+      // CONNECT shows as an already-claimed admission (in flight or accepted).
+      if (this.connectAccepted || this.connectClaimed) {
+        throw new DisconnectException(DisconnectReasonCode.ProtocolError, 'A second CONNECT is not allowed on the same connection.');
+      }
+      this.connectClaimed = true;
+    } else if (packetType !== PacketType.AUTH) {
+      // The async 'data' handler does not serialize invocations: a packet pipelined behind
+      // CONNECT can reach this gate while connectHandle is still awaiting application hooks.
+      // Wait for that admission to settle instead of racing it.
+      if (this.connectSettled) await this.connectSettled;
+      // [MQTT-3.1.0-2] The first packet sent from the Client to the Server MUST be a CONNECT packet.
+      if (!this.connectAccepted) {
+        throw new DisconnectException(DisconnectReasonCode.ProtocolError, 'The first packet must be a CONNECT.');
+      }
+    }
+    if (!this.authDone && packetType !== PacketType.AUTH) {
       throw new DisconnectException(DisconnectReasonCode.ProtocolError, 'AUTH exchange in progress.');
     }
   }
@@ -386,8 +417,14 @@ export class MqttClient {
 
     const connPacket = encodePacket(connAckData, this.connData.header.protocolVersion);
     this.socket.write(connPacket);
-    if (reasonCode === ConnectAckReasonCode.UnsupportedProtocolVersion) {
-      this.socket.end();
+    if (reasonCode === undefined || reasonCode === ConnectAckReasonCode.Success) {
+      this.connectAccepted = true;
+    } else {
+      // [MQTT-3.2.2-3] A CONNACK with a non-zero Reason Code MUST be followed by closing
+      // the Network Connection; a rejected client must not keep sending packets.
+      // end() alone only half-closes: Node keeps delivering inbound data (allowHalfOpen),
+      // so destroy once the CONNACK is flushed to stop processing a rejected client.
+      this.socket.end(() => this.socket.destroy());
     }
   }
   /**
@@ -399,6 +436,28 @@ export class MqttClient {
    * @throws {@link DisconnectException} On unsupported protocol version or failed `emitAsync`.
    */
   public async connectHandle(connData: IConnectData, emitAsync?: TMqttClientEmitAsync) {
+    this.armConnectGate();
+    try {
+      await this.connect(connData, emitAsync);
+    } finally {
+      // Every exit path (accept, reject, or thrown exception) must release queued packets.
+      this.resolveConnectSettled?.();
+      this.connectSettled = undefined;
+      this.resolveConnectSettled = undefined;
+    }
+  }
+
+  /**
+   * Arms the CONNECT admission gate. The packet dispatcher must call this synchronously
+   * before any await, so packets pipelined behind the CONNECT wait in {@link MqttClient.commonHandle}.
+   * Never overwrites an armed gate: commonHandle rejects a second CONNECT before reaching here,
+   * and clobbering the resolver would let the first connectHandle release queued packets early.
+   */
+  public armConnectGate() {
+    this.connectSettled ??= new Promise<void>((resolve) => (this.resolveConnectSettled = resolve));
+  }
+
+  private async connect(connData: IConnectData, emitAsync?: TMqttClientEmitAsync) {
     this.connData = connData;
     this.updateExpire();
     // [MQTT-3.1.3-6] A Server MAY allow a Client to supply a ClientID that has a length of zero bytes, however if it does so the Server MUST treat this as a special case and assign a unique ClientID to that Client.

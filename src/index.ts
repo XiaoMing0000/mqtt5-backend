@@ -420,6 +420,12 @@ class MqttEvent {
         if (allPacketData.length > 0) client.updateExpire();
         for (const data of allPacketData) {
           try {
+            if (data.header.packetType === PacketType.CONNECT) {
+              // Arm synchronously BEFORE commonHandle's first await: 'data' callbacks are
+              // not serialized, so a packet pipelined behind this CONNECT must find the
+              // gate already armed when it reaches commonHandle.
+              client.armConnectGate();
+            }
             await client.commonHandle(data);
             switch (data.header.packetType) {
               case PacketType.CONNECT:
