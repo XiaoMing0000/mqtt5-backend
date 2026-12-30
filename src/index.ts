@@ -467,7 +467,7 @@ class MqttEvent {
                 console.log('Unhandled packet type:', data);
             }
           } catch (error: any) {
-            console.error('Capture Event Error:', (error.message ?? error.msg ?? error._msg) || 'Unknown error');
+            console.error('Capture Event Error:', error.message || error.msg || error._msg || 'Unknown error');
             if (!this.options.sendReasonMessage) {
               delete (error as any).msg;
             }
