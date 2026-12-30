@@ -651,7 +651,7 @@ export function encodePacket(data: PacketTypeData, protocolVersion: ProtocolVers
       return encodeSubAckPacket(data as ISubAckData, protocolVersion);
     }
     default:
-      throw new DisconnectException(DisconnectReasonCode.ProtocolError, '未能解析的报文类型');
+      throw new DisconnectException(DisconnectReasonCode.MalformedPacket, 'Malformed Packet.');
   }
 }
 

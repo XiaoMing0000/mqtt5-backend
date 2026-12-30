@@ -1,14 +1,19 @@
 import { EventEmitter } from 'node:events';
 import { Socket } from 'node:net';
-import { vi } from 'vitest';
+import { onTestFinished, vi } from 'vitest';
 import type { WebSocket } from 'ws';
 import {
+  ConnectAckException,
+  ConnectAckReasonCode,
   DisconnectReasonCode,
+  encodeFourByteInteger,
   encodeUTF8String,
   MemoryManager,
   MqttServer,
   PacketType,
   ProtocolVersion,
+  PubAckException,
+  PubAckReasonCode,
   type IDisconnectData,
   decodePacket,
 } from '../index.js';
@@ -30,6 +35,24 @@ function connectPacket(protocol: ProtocolVersion, keepAlive: number) {
     ...(protocol === ProtocolVersion.V5 ? [0] : []),
     ...encodeUTF8String(clientId),
     ...(protocol === ProtocolVersion.V5 ? [0] : []),
+    ...encodeUTF8String(willTopic),
+    ...encodeUTF8String(willPayload),
+  ];
+  return Buffer.from([PacketType.CONNECT << 4, body.length, ...body]);
+}
+
+function willConnectPacket(qos: number, willDelayInterval = 0) {
+  const willProperties = willDelayInterval > 0 ? [0x18, ...encodeFourByteInteger(willDelayInterval)] : [];
+  const body = [
+    ...encodeUTF8String('MQTT'),
+    ProtocolVersion.V5,
+    0x02 | 0x04 | (qos << 3), // Clean Start, Will Flag, Will QoS.
+    0,
+    0,
+    0, // CONNECT properties.
+    ...encodeUTF8String(clientId),
+    willProperties.length,
+    ...willProperties,
     ...encodeUTF8String(willTopic),
     ...encodeUTF8String(willPayload),
   ];
@@ -149,5 +172,97 @@ describe('MQTT Keep Alive', () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(manager.clientIdentifierManager.size).toBe(0);
     expect(publish).not.toHaveBeenCalled();
+  });
+});
+
+describe('MQTT Will Message error handling', () => {
+  test('does not publish a Will when connection authentication fails', async () => {
+    const { broker, manager, publish } = setup();
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    onTestFinished(() => {
+      consoleError.mockRestore();
+    });
+    broker.onConnect(async () => {
+      throw new ConnectAckException(ConnectAckReasonCode.NotAuthorized, 'No right to connect.');
+    });
+    const socket = new TestSocket();
+    await broker.mqttConnection(socket);
+    socket.emit('data', willConnectPacket(1, 2));
+    await vi.advanceTimersByTimeAsync(0);
+    const connack = socket.sent[0];
+    expect(connack[0] >> 4).toBe(PacketType.CONNACK);
+    expect(connack[3]).toBe(ConnectAckReasonCode.NotAuthorized);
+
+    socket.destroy();
+    await vi.advanceTimersByTimeAsync(3_000);
+
+    expect(publish).not.toHaveBeenCalled();
+    expect(manager.clientIdentifierManager.size).toBe(0);
+  });
+
+  test.each([0, 1, 2])('handles a rejected publish hook for an immediate QoS %i Will without an unhandled rejection', async (qos) => {
+    const { broker, manager, publish } = setup();
+    const error = new PubAckException(PubAckReasonCode.UnspecifiedError, 'invalid device subscription');
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    onTestFinished(() => {
+      consoleError.mockRestore();
+    });
+    const unhandled = vi.fn();
+    process.on('unhandledRejection', unhandled);
+    onTestFinished(() => {
+      process.off('unhandledRejection', unhandled);
+    });
+
+    broker.onPublish(async () => {
+      throw error;
+    });
+    const socket = new TestSocket();
+    await broker.mqttConnection(socket);
+    socket.emit('data', willConnectPacket(qos));
+    await vi.advanceTimersByTimeAsync(0);
+    socket.destroy();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(consoleError).toHaveBeenCalledTimes(1);
+    expect(consoleError.mock.calls[0][0]).toBe('Error publishing will message:');
+    expect(consoleError.mock.calls[0][1]).toBeInstanceOf(Error);
+    expect(unhandled).not.toHaveBeenCalled();
+    expect(publish).not.toHaveBeenCalled();
+    expect(manager.clientIdentifierManager.size).toBe(0);
+    expect(socket.sent).toHaveLength(1); // CONNACK only.
+  });
+
+  test('handles a rejected publish hook for a delayed Will without an unhandled rejection', async () => {
+    const { broker, manager, publish } = setup();
+    const error = new PubAckException(PubAckReasonCode.NotAuthorized, 'invalid device subscription');
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    onTestFinished(() => {
+      consoleError.mockRestore();
+    });
+    const unhandled = vi.fn();
+    process.on('unhandledRejection', unhandled);
+    onTestFinished(() => {
+      process.off('unhandledRejection', unhandled);
+    });
+
+    broker.onPublish(async () => {
+      throw error;
+    });
+    const socket = new TestSocket();
+    await broker.mqttConnection(socket);
+    socket.emit('data', willConnectPacket(1, 2));
+    await vi.advanceTimersByTimeAsync(0);
+    socket.destroy();
+    await vi.advanceTimersByTimeAsync(1_999);
+
+    expect(consoleError).not.toHaveBeenCalled();
+    expect(publish).not.toHaveBeenCalled();
+    expect(manager.clientIdentifierManager.size).toBe(0);
+
+    await vi.advanceTimersByTimeAsync(1);
+    expect(consoleError).toHaveBeenCalledWith('Error publishing will message:', error);
+    expect(unhandled).not.toHaveBeenCalled();
+    expect(publish).not.toHaveBeenCalled();
+    expect(socket.sent).toHaveLength(1); // CONNACK only.
   });
 });

@@ -232,9 +232,10 @@ export class MqttClient {
 
   /**
    * Whether the Will Message should be published on close.
-   * Cleared to `false` on a normal DISCONNECT (reason code 0); stays `true` for abnormal disconnects.
+   * Set to `true` only after the server accepts the connection with a successful CONNACK,
+   * and cleared to `false` on a normal DISCONNECT (reason code 0).
    */
-  private errorDisconnect = true;
+  private errorDisconnect = false;
   /** Timer for a delayed will message; kept so it can be `.unref()`'d and cleared. */
   private willTimer?: NodeJS.Timeout;
   private keepAliveTimer?: NodeJS.Timeout;
@@ -462,6 +463,9 @@ export class MqttClient {
     }
     if (this.expire && !this.keepAliveTimer) this.scheduleKeepAlive();
     await this.handleConnAck(this.connData);
+    // Only an accepted connection can publish its Will Message when it closes abnormally.
+    // Rejected CONNECTs (e.g. failed authentication) never reach this point.
+    this.errorDisconnect = true;
     // TODO [MQTT-4.1.0] Session resume on Clean Start 0: re-send unacknowledged QoS 1/2 messages
     // and finish any outstanding PUBREL. The replay call was dropped with the session-recovery
     // refactor, so this branch is currently empty.
@@ -559,14 +563,18 @@ export class MqttClient {
    *
    * @param willData - Will as a normal outbound publish.
    */
-  private sendWillMessage(willData: IPublishData, emitAsync: TMqttClientEmitAsync) {
-    if (this.connData.connectFlags.willQoS > QoSType.QoS0) {
-      willData.header.packetIdentifier = this.packetIdentifierManager.newPacketIdentifier();
-      if (willData.header.packetIdentifier === 0) {
-        willData.header.qosLevel = QoSType.QoS0;
+  private async sendWillMessage(willData: IPublishData, emitAsync: TMqttClientEmitAsync) {
+    try {
+      if (this.connData.connectFlags.willQoS > QoSType.QoS0) {
+        willData.header.packetIdentifier = this.packetIdentifierManager.newPacketIdentifier();
+        if (willData.header.packetIdentifier === 0) {
+          willData.header.qosLevel = QoSType.QoS0;
+        }
       }
+      await this.publishHandle(willData, emitAsync);
+    } catch (err) {
+      console.error('Error publishing will message:', err);
     }
-    this.publishHandle(willData, emitAsync);
   }
   /**
    * Validates and forwards an inbound PUBLISH from the client; sends PUBACK/PUBREC as required.
